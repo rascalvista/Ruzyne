@@ -1,10 +1,10 @@
 # Ruzyne
 
-## Noční útěk · 0.1
+## Noční útěk · 0.2
 
 [Spustit hru](https://rascalvista.github.io/Ruzyne/)
 
-Příběh propojuje tři kapitoly. V Cele 2 prozkoumej předměty klepnutím. V Perimetru seber dva klíče a projdi východní bránou. V The Chase dojeď k hotelu International. Na výzvu u garáží znovu stiskni levou šipku.
+Příběh propojuje tři kapitoly. V Cele 2 prozkoumej předměty klepnutím. V kapitole Mezi ploty seber dva klíče a projdi východní bránou. V Honičce dojeď k hotelu International. Na výzvu u garáží znovu stiskni levou šipku.
 
 - Bludiště se ovládá směrovým křížem nebo šipkami, Ctrl položí buřt a Shift použije kleště.
 - V autě zatáčej šipkami, brzdí šipka dolů, mezerník zapne nitro.

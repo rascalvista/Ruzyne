@@ -101,7 +101,7 @@ textarea.tin{font:inherit;font-size:15px;background:#0e0f15;color:#f2efe6;border
 #rmapBox canvas{display:block;margin:6px auto;width:min(100%,calc(46vh*var(--ar)));aspect-ratio:var(--ar);image-rendering:pixelated;border:3px solid #0e0f15}
 #bkQr canvas{display:block;margin:6px auto;width:min(62%,38vh);image-rendering:pixelated;background:#fff}
 </style>
-<link rel="apple-touch-icon" href="icon.png"><script src="common.js"></script></head>
+<link rel="apple-touch-icon" href="icon.png"><link rel="stylesheet" href="story.css"><script src="common.js"></script></head>
 <body><button id="hub" class="btn sm" style="position:fixed;left:max(5px,env(safe-area-inset-left));top:5px;z-index:200;font-size:12px;padding:8px" onclick="RZ.home()">‹ RUZYNĚ</button>
 <div id="stage"><canvas id="game"></canvas>
   <div id="hud"><span id="hLevel"></span><span id="hTime"></span><span id="hDogs"></span><span id="hCut"></span></div>
@@ -949,7 +949,7 @@ function startLevel(L,seed,daily){if(RZ.story){L=2;seed=31206;daily=false}
   const pr=curProfile();applyOutfit(pr&&!RZ.story?pr.outfit:'stripes');
   P={x:lv.start.x,y:lv.start.y,dir:0,anim:0,lit:false,cut:0,saus:0,map:false,inv:0,keys:0,boost:0,cigs:0,hidden:false,hideT:0,still:0,bin:null,walk:0};
   lives=CFG.LIVES;dogs=[];texts=[];sparks=[];prints=[];shakeT=0;bite=null;danger=false;sniper=null;bullets=[];flash=0;alertT=0;grace=CFG.GRACE;litT=0;spawnCd=0;sirenT=0;barkT=0;barkI=0;tension=false;lv.time=0;lv.breakCd=0;trail=[[P.x,P.y]];evs=[];trailT=0;loseReason='';wx=makeWx(DB.weather===false?'clear':pickWeather(L,lv.seed));if(wx.k!=='clear')texts.push({x:P.x,y:P.y-30,s:WX_TXT[wx.k],t:2.4,c:'#cfe3ff'});
-  state='play';hideOverlay();hud(true);initAudio();musicStart();wxSound(wx.k);
+  state='play';hideOverlay();hud(true);if(!RZ.story||AC){initAudio();musicStart();wxSound(wx.k)}
 }
 
 /* ====== KOLIZE ====== */
@@ -1472,7 +1472,7 @@ let hCache={};
 function hud(force){
   if(!lv||!P)return;
   const sc=Math.floor(lv.time);
-  const vals={hLevel:RZ.story?'PERIMETR':'ÚROVEŇ '+level+(wx.k!=='clear'?' · '+WX_NAMES[wx.k]:''),hTime:'ČAS '+Math.floor(sc/60)+':'+String(sc%60).padStart(2,'0'),hDogs:'PSI '+dogs.length,hCut:['KLÍČ '+P.keys+'/'+lv.gate.need,P.cut?'KLEŠTĚ '+P.cut:'',P.saus?'BUŘT '+P.saus:'',P.map?'MAPA':'',P.cigs?'CIG '+P.cigs:'',P.boost>0?'TENISKY '+Math.ceil(P.boost):'',lv.blackout>0?'TMA '+Math.ceil(lv.blackout):''].filter(Boolean).join('\n')};
+  const vals={hLevel:RZ.story?'MEZI PLOTY':'ÚROVEŇ '+level+(wx.k!=='clear'?' · '+WX_NAMES[wx.k]:''),hTime:'ČAS '+Math.floor(sc/60)+':'+String(sc%60).padStart(2,'0'),hDogs:'PSI '+dogs.length,hCut:['KLÍČ '+P.keys+'/'+lv.gate.need,P.cut?'KLEŠTĚ '+P.cut:'',P.saus?'BUŘT '+P.saus:'',P.map?'MAPA':'',P.cigs?'CIG '+P.cigs:'',P.boost>0?'TENISKY '+Math.ceil(P.boost):'',lv.blackout>0?'TMA '+Math.ceil(lv.blackout):''].filter(Boolean).join('\n')};
   for(const k in vals){if(force||hCache[k]!==vals[k]){$(k).textContent=vals[k];hCache[k]=vals[k]}}
   $('actBtn').classList.toggle('has',P.cut>0);$('sausBtn').classList.toggle('has',P.saus>0);$('sausN').textContent=P.saus>0?P.saus:'';$('cutN').textContent=P.cut>1?P.cut:'';heartsDraw();
 }
@@ -1667,6 +1667,8 @@ function fitUI(){const s=innerWidth>innerHeight?Math.max(1,Math.min(2.2,innerHei
 addEventListener('resize',fitUI);fitUI();
 let curScreen='menu',pendDel=null;
 function showOverlay(kind){
+  if(RZ.story&&kind==='pause')return RZ.slate(2,'Pauza','Klíče '+P.keys+' / 2   ·   Východní brána je napravo.','Pokračovat',()=>togglePause());
+  if(RZ.story&&kind==='lose')return RZ.slate(2,loseReason==='sniper'?'Dostali mě':'Chytili mě',loseReason==='sniper'?'Příště musím uhnout hned, jak se na mně zastaví světlo.':'Příště tomu psovi hodím buřt.','Zkusit znovu',()=>startLevel(2,31206));
   if(RZ.story&&kind==='menu'){RZ.home();return}
   const pr=curProfile();
   if((kind==='menu'||kind==='outfits')&&!pr)kind='profiles';
@@ -1733,7 +1735,6 @@ function showOverlay(kind){
      +'<div class="srow"><span>Vibrace</span>'+btn('setVibe',DB.vibe===false?'VYPNUTO':'ZAPNUTO','sm')+'</div>'
      +'<div class="srow"><span>Zvuky v menu</span>'+btn('setAmb',DB.menuAmb===false?'VYPNUTO':'ZAPNUTO','sm')+'</div>'+btn('menu','ZPĚT','dim');
   }
-  if(RZ.story&&kind==='lose')h='<h1>CHYTILI TĚ!</h1><p>Oba klíče najdeš na stejném místě jako minule.</p>'+btn('retry','ZKUSIT ZNOVU','big','data-primary')+btn('menu','HLAVNÍ MENU','sm');
   $('panel').innerHTML=h;$('panel').scrollTop=0;{const tb=!(kind==='win'||kind==='lose'||kind==='pause'||kind==='route');$('panel').classList.toggle('menuP',kind==='menu');$('overlay').classList.toggle('menu',tb);$('overlay').classList.toggle('sub',tb&&kind!=='menu')}$('overlay').classList.add('show');
   {const v=(kind==='win'||kind==='lose'||kind==='pause'||kind==='route')?'visible':'hidden';$('hud').style.visibility=v;$('hearts').style.visibility=v}
   document.querySelectorAll('#panel canvas.ico').forEach(c=>{const g=c.getContext('2d');g.clearRect(0,0,18,18);g.drawImage(SPR.outfits[c.dataset.o].player[0][0],0,0)});
@@ -1769,7 +1770,7 @@ function act(a,el){
     case 'setVibe':DB.vibe=DB.vibe===false;saveDB();showOverlay('settings');if(DB.vibe)vib(40);break;
     case 'setAmb':DB.menuAmb=DB.menuAmb===false;saveDB();showOverlay('settings');break;
     case 'resume':state='play';hideOverlay();if(AC)AC.resume();break;
-    case 'menu':stopWxSound();state='title';dogs=[];sniper=null;texts=[];sparks=[];tension=false;showOverlay('menu');break;
+    case 'menu':if(location.hash==='#profily'){RZ.home();return}stopWxSound();state='title';dogs=[];sniper=null;texts=[];sparks=[];tension=false;showOverlay('menu');break;
     case 'profiles':showOverlay('profiles');break;
     case 'outfits':showOverlay('outfits');break;
     case 'records':showOverlay('records');break;
@@ -1785,7 +1786,7 @@ function act(a,el){
       const inp=$('nameIn');let n=((inp&&inp.value)||'').trim().toUpperCase().slice(0,10);
       if(!n)n='VĚZEŇ '+(DB.profiles.length+1);
       const q={id:'p'+Date.now().toString(36)+Math.floor(Math.random()*999),name:n,outfit:'stripes',best:{},maxLevel:1,wins:0};
-      DB.profiles.push(q);DB.active=q.id;menuLevel=1;saveDB();applyOutfit(q.outfit);showOverlay('outfits');break}
+      DB.profiles.push(q);DB.active=q.id;menuLevel=1;saveDB();applyOutfit(q.outfit);if(location.hash==='#profily')RZ.home();else showOverlay('outfits');break}
     case 'outfit':
       if(!owns(pr,id)){const o=OUTFITS[id];if((pr.cigs||0)<o.price){beep(180,0.1,'square',0.05);break}pr.cigs-=o.price;pr.owned=(pr.owned||[]).concat(id);sfx.unlock()}
       pr.outfit=id;saveDB();applyOutfit(id);showOverlay('menu');break;
@@ -1965,7 +1966,10 @@ $('actBtn').querySelector('canvas').getContext('2d').drawImage(SPR.cutter,0,0);$
 {const pr0=curProfile();applyOutfit(pr0?pr0.outfit:'stripes');menuLevel=1}
 resize();
 lv=buildLevel(1,newSeed());P={x:lv.start.x,y:lv.start.y,dir:0,anim:0,lit:false,cut:0,saus:0,map:false,inv:0,keys:0,boost:0,cigs:0,hidden:false,hideT:0,still:0,bin:null,walk:0};hud(true);
-if(RZ.story)startLevel(2,31206);else showOverlay(location.hash==='#profily'?'profiles':location.hash==='#zaloha'?'backup':'menu');
+if(RZ.story){
+ startLevel(2,31206);state='intro';
+ RZ.slate(2,'Mezi ploty','Z kanálu rovnou pod reflektory. To mi v rádiu neřekli. Do tří musím být u východní zdi.','Vyrazit',()=>{initAudio();musicStart();state='play'},'Najdi oba klíče a projdi bránou vpravo. Vyhni se reflektorům.');
+}else showOverlay(location.hash==='#profily'?'profiles':location.hash==='#zaloha'?'backup':'menu');
 requestAnimationFrame(frame);
 // pro ladění / testy
 window.__g={get state(){return state},get lv(){return lv},get P(){return P},get dogs(){return dogs},

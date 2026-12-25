@@ -31,7 +31,7 @@ section.detail{background:linear-gradient(transparent 25%,#070d1d 40%,#070d1dc9 
 </style></head>
 <body><main aria-label="Ruzyně"><section><small id="tag"></small><h1></h1><p></p><nav></nav><small id="meta"></small></section></main>
 <script>
-const $=q=>document.querySelector(q),p=RZ.profile,chapters=['','Cela 2','Perimetr','The Chase','Na svobodě'];
+const $=q=>document.querySelector(q),p=RZ.profile,chapters=['','Balíček','Mezi ploty','Honička','Na svobodě'];
 function screen(tag,title,body,options){
  $('section').className=title?'detail':'';
  $('#tag').textContent=tag;$('h1').textContent=title;$('p').textContent=body;
@@ -41,26 +41,29 @@ function screen(tag,title,body,options){
   btn.onclick=typeof action==='string'?()=>location.assign(action):action;
   $('nav').append(btn);
  }
- $('#meta').textContent=p.name+'   ·   '+(p.cigs||0)+' CIG   ·   v0.1';
+ $('#meta').textContent=p.name+'   ·   v0.2';
 }
 function menu(){
  const n=RZ.current().stage;
  history.replaceState(null,'',location.pathname);
- const items=[[n&&n<4?'Pokračovat':'Příběh',()=>n&&n<4?chapter():start()],['Arkáda',arcade],['Profily','bludiste.html#profily']];
+ const items=[[n&&n<4?'Pokračovat':'Začít příběh',()=>n&&n<4?RZ.next(n):start()],['Arkáda',arcade],['Profily',profiles]];
  if(n&&n<4)items.push(['Nový útěk',()=>screen('NOVÝ ÚTĚK','Začít znovu?','Rozehraný příběh se přepíše. Odměny v Arkádě ti zůstanou.',[['Začít od cely',start],['Zpět',menu]])]);
- screen(n&&n<4?'KAPITOLA '+['','I','II','III'][n]+'   /   '+chapters[n].toUpperCase():'JEDNA NOC   /   TŘI KAPITOLY','','',items);
+ screen(n&&n<4?'KAPITOLA '+['','I','II','III'][n]+'   /   '+chapters[n].toUpperCase():'PRAHA 6   /   VĚZNICE RUZYNĚ','','',items);
 }
-function arcade(){screen('ARKÁDA','Volná hra','Cigarety z příběhu utratíš za oblečení v Bludišti.',[['Bludiště','bludiste.html'],['The Chase','chase.html'],['Záloha bludiště','bludiste.html#zaloha'],['Zpět',menu]])}
-function start(){RZ.save({stage:1,total:0});chapter()}
-function chapter(){
- const {stage:n,total,bonus,cell}=RZ.current();
- if(!n)return menu();
- const info=[null,['I   /   BLOK B',cell?'Pokračuj tam, kde jsi skončil.':'Na stole leží balíček. Dozorce ho prohlédl, ale něčeho si nevšiml. Klepáním prozkoumej celu.','cela.html'],
- ['II   /   ZA POKLOPEM','Žebřík tě vyvedl mezi ploty. Najdi oba klíče a dostaň se k východní bráně. Dej pozor na reflektory.','bludiste.html'],
- ['III   /   03:00','U východní zdi čeká zelený Mustang. Klíčky jsou v zapalování. Za tebou se ozývají sirény.','chase.html']];
- if(n===4)return screen('HOTEL INTERNATIONAL   /   B2',chapters[n],'Cela, ploty i hlídky jsou za tebou. Do Arkády jsi při tomhle útěku získal '+total+' cigaret.',[['Arkáda',arcade],['Hlavní menu',menu]]);
- const [tag,desc,path]=info[n];
- screen(tag+(bonus?'   /   +'+bonus+' CIG DO ARKÁDY':''),chapters[n],desc,[[['','Do cely','Do bludiště','Do auta'][n],()=>location.replace(path+'?pribeh')],['Hlavní menu',menu]]);
+
+function profiles(){
+ const db=JSON.parse(localStorage.getItem('vezenskyUtek.v2'));
+ const choices=db.profiles.map(q=>[(q.id===db.active?'✓ ':'')+q.name,()=>{db.active=q.id;localStorage.setItem('vezenskyUtek.v2',JSON.stringify(db));location.replace('index.html')}]);
+ screen('RUZYNĚ','Kdo hraje?','',[...choices,['Správa profilů','bludiste.html#profily'],['Zpět',menu]]);
 }
-if(location.hash==='#arkada')arcade();else if(location.hash)chapter();else menu();
+function arcade(){
+ screen('ARKÁDA   /   '+(p.cigs||0)+' CIG','Volná hra','Za cigarety z útěku si v Bludišti pořídíš nové oblečení.',[['Bludiště','bludiste.html'],['Honička','chase.html'],['Zpět',menu]]);
+}
+function start(){RZ.save({stage:1,total:0});RZ.next(1)}
+function end(){
+ const {total,stage}=RZ.current();if(stage!==4)return menu();
+ screen('HOTEL INTERNATIONAL   /   GARÁŽE B2','Na svobodě','Ranní nástup. Dneska beze mě.',[['Hlavní menu',menu],['Arkáda',arcade]]);
+ if(total)$('#meta').textContent='Odměna pro Arkádu   +'+total+' CIG';
+}
+if(location.hash==='#arkada')arcade();else if(location.hash==='#4')end();else menu();
 </script></body></html>

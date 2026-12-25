@@ -160,7 +160,7 @@ main.poster #options button{flex:1 1 auto}
 #fxList span{font:12px Arial,sans-serif;color:#c1cada}
 @media(max-width:580px){#fxList{grid-template-columns:1fr}#tuning header,#tuning footer{position:sticky;background:#10182e;padding:5px 0;z-index:2}#tuning header{top:-12px}#tuning footer{bottom:-12px}}
 @media(max-height:460px){#tuning{padding:9px 14px;max-height:97dvh}#fxList{gap:4px;margin:6px 0}#fxList button{padding:4px 8px}#fxList span{font-size:11px}}
-</style><link rel="apple-touch-icon" href="icon.png"><script src="common.js"></script></head><body>
+</style><link rel="apple-touch-icon" href="icon.png"><link rel="stylesheet" href="story.css"><script src="common.js"></script></head><body>
 <main>
 <canvas width="640" height="360" aria-label="The Chase – cesta z Ruzyně k hotelu International"></canvas>
 <div id="ui" hidden><article><small id="tag"></small><h1 id="title"></h1>
@@ -211,7 +211,7 @@ function read(key,fallback){try{return localStorage.getItem('ruzyne.chase.'+RZ.i
 function save(key,v){try{localStorage.setItem('ruzyne.chase.'+RZ.id+'.'+key,v)}catch{}}
 let state='home',p,cop,cars,t,arrest
 let best=+read('time',0),topScore=+read('score',0),runs=+read('runs',0),wins=+read('wins',0)
-let muted=+read('mute',0),music=+read('music',1),auto=+read('auto',1),ghostOn=+read('ghost',1)
+let muted=+RZ.muted,music=+read('music',1),auto=RZ.story?1:+read('auto',1),ghostOn=RZ.story?0:+read('ghost',1)
 let done=String(read('done','')).split(',').filter(Boolean)
 const finish=3600,cross=2615,edge=4.62
 const area=z=>z<240?'RUZYNĚ':z<580?'DIVOKÁ ŠÁRKA':z<1290?'EVROPSKÁ':z<1830?'BOŘISLAVKA':z<2430?'DEJVICE':z<2750?'KULAŤÁK':z<3260?'JUGOSL. PARTYZÁNŮ':'INTERNATIONAL'
@@ -1126,7 +1126,7 @@ function takeTurn(){
 
 // ---- Score, goals, unlocks, ghost -----------------------------------------
 function settle(won){
- if(practice)return
+ if(practice||RZ.story)return
  const before=garage.filter(unlocked)
  run.won=won;run.time=t;run.bonus=[]
  if(won){
@@ -1612,7 +1612,7 @@ const spaced=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,' ')
 const upright=matchMedia('(orientation:portrait)')
 let tall=false,tallRows=600,rise=130,cover=0,stale=false
 function fit(){
- const next=upright.matches&&['play','pause','lost','miss','practice'].includes(state),picture=$('canvas'),box=$('main')
+ const next=upright.matches&&['ready','play','pause','lost','miss','practice'].includes(state),picture=$('canvas'),box=$('main')
  // The opening picture fills an upright phone and the menu lies over its foot.
  const front=upright.matches&&state==='home'
  box.classList.toggle('poster',front)
@@ -1668,7 +1668,25 @@ function showCard(r){
 }
 function panel(mode){
  document.getElementById('hub').hidden=!['home','pause','won','lost','miss'].includes(mode);
- if(RZ.story&&mode==='won'&&!practice){RZ.finish(3);return}
+ if(RZ.story&&mode==='won'&&!practice){
+  if(state==='finished')return;
+  state='finished';release();fit();mix();RZ.finish(3);
+  for(const id of ['#ui','#tools','#skip','#nav','#next','#turn'])$(id).hidden=true;
+  const total=RZ.current().total;
+  RZ.slate(4,'Na svobodě','Ranní nástup. Dneska beze mě.','Hlavní menu',RZ.home,total?'Odměna pro Arkádu   +'+total+' CIG':'');
+  return
+ }
+ if(RZ.story&&['home','pause','lost','miss'].includes(mode)){
+  release();
+  if(mode==='home')reset();
+  state=mode==='home'?'ready':mode;fit();mix();
+  for(const id of ['#ui','#tools','#skip','#nav','#next','#turn'])$(id).hidden=true;
+  const launch=()=>{unlock();panel('play')};
+  if(mode==='home')return RZ.slate(3,'Honička','Tři ráno. Zelený Mustang, klíčky v zapalování. A za mnou už houkají.','Šlápnout na plyn',launch,'Jeď po Evropské k hotelu International. Na výzvu zahni doleva do garáží B2.');
+  if(mode==='pause')return RZ.slate(3,'Pauza','Do garáží zbývá '+Math.ceil(finish-p.z)+' m.','Pokračovat',launch);
+  if(mode==='miss')return RZ.slate(3,'Přejel jsem vjezd','Musím počkat na výzvu a pak znovu stisknout levou šipku.','Zkusit vjezd',retryTurn);
+  return RZ.slate(3,'Chytili mě','Příště je musím setřást dřív, než mě natlačí ke kraji.','Zkusit znovu',()=>{reset();launch()})
+ }
 
  release();state=mode;openedAt=performance.now()
  if(mode==='home')reset()
@@ -1740,7 +1758,7 @@ function panel(mode){
    showCard(result);listGoals(result.goals)
   }
  }
- if(RZ.story&&home){tag='III   /   VÝCHODNÍ ZEĎ';desc='Dostaň se k hotelu International. U garáží na výzvu strhni řízení doleva.';listGoals([])}
+ 
  $('#tag').textContent=tag;$('#title').hidden=!heading;$('#title').textContent=heading
  $('#desc').hidden=!desc;$('#desc').textContent=desc
  $('#go').textContent=go;$('#more').textContent=more
@@ -1772,7 +1790,7 @@ $('#ride').onclick=()=>{
  const own=garage.filter(unlocked);ride=own[(own.indexOf(ride)+1)%own.length]
  save('ride',ride.id);unlock();fx('pass');dress();panel('home');draw()
 }
-$('#mute').onclick=()=>{muted=1-muted;save('mute',muted);unlock();if(audio)master.gain.value=muted?0:volume;controls();mix();fx('pass')}
+$('#mute').onclick=()=>{muted=1-muted;RZ.sound(muted);unlock();if(audio)master.gain.value=muted?0:volume;controls();mix();fx('pass')}
 onkeydown=e=>{
  if(fxMenu.open)return
  const k=keys[e.key]||e.key.toLowerCase()
@@ -4246,7 +4264,7 @@ function nextBeat(){
  if(beat===6||beat===9)for(let i=0;i<3;i++)tone(0,0,.14,.038,.12*i,'noise')
  if(beat===8)for(let i=0;i<3;i++)tone(1300+i*320,1300,.3,.046,i*.085)
  if(beat===10){tone(420,265,.33,.06);tone(305,318,.39,.066,.19)}
- if(beat===lastBeat)fx('win')
+ if(beat===lastBeat){fx('win');if(RZ.story)panel('won')}
 }
 const rampStart=1.02,rampEnd=5.85
 function advanceEnding(dt){
@@ -4482,6 +4500,7 @@ function story(){
   return
  }
  if(beat<4){lobbyShots();return}
+ if(RZ.story&&beat===lastBeat){terrace(3);rect(0,306,640,54,"#080e1e");return}
  if(beat===lastBeat||state==='won'){
   terrace(3)
   rect(0,306,640,54,'#080e1e')
@@ -4502,7 +4521,8 @@ function story(){
 }
 let near=0          // 0..1, how close the slow-motion camera has moved
 function draw(){
- if(state==='inspect')return
+ if(state==='inspect')return;
+ if(state==='finished'){rect(0,0,640,360,'#080e1e');terrace(3);return}
  if(!poses.length)return
  c.imageSmoothingEnabled=false
  if(state==='home'&&cover)return poster()
@@ -4515,7 +4535,7 @@ function draw(){
  c.translate(320+aim*.5,180+near*30);c.rotate(-angle*.0029+near*(t<chaos.film?.058:.018)*Math.sign(t<chaos.film&&focus?focus.x-p.x:punch||1))
  const zoom=(tall?1.075:1.044)-cl((p.v-35)/26,0,1)*.025+near*(mod.film&&chaos.shot&&t<chaos.shot.end?.035:.1)
  c.scale(zoom,zoom);c.translate(-320-aim*.5,-180-near*30)
- view(1);streaks();playerCar();c.restore();hud()
+ view(1);streaks();playerCar();c.restore();if(!RZ.story||state==='play')hud()
 }
 panel('home')
 for(const a of traffic)if(!fleet.has(a.color+(a.van?'V':'')))vehicles(a.color,!!a.van,false)

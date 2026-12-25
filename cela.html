@@ -19,7 +19,7 @@ text-shadow:-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,2px 2px 0 #000,0 -2
 .fb{position:absolute;bottom:13%;height:11.5%;width:19%;font:calc(var(--u)*2.9) Pix,monospace;background:rgba(0,0,0,.72);color:#fff;border:2px solid #fff;padding:0}#aFist{left:2%}#aSd{left:22.5%}#aPills{left:43%}#aBlock{right:2%;width:24%;background:rgba(170,30,30,.85)}
 #dead{position:absolute;inset:0;background:#000;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.8em;font-size:calc(var(--u)*3.6)}#dead b{font-size:2.6em;color:#e01818}#dead button{font:1em Pix,monospace;padding:.4em 1.2em;background:#d93a3a;color:#fff;border:0}
 #end button{font:1em Pix,monospace;padding:.4em 1.2em;background:#d93a3a;color:#fff;border:0}
-</style><link rel="apple-touch-icon" href="icon.png"><script src="common.js"></script></head><body>
+</style><link rel="apple-touch-icon" href="icon.png"><link rel="stylesheet" href="story.css"><script src="common.js"></script></head><body>
 <div id="wrap"><button id="back" class="sb" style="right:14%;font-size:calc(var(--u)*3.2)" aria-label="Hlavní menu">☰</button><canvas id="c" width="640" height="360"></canvas><div id="cap"></div><button id="mute" class="sb">♪</button><button id="hint" class="sb">?</button>
 <div id="fight"><div id="hpP" class="hp"></div><div id="hpR" class="hp"></div><button id="aFist" class="fa fb">PĚST</button><button id="aSd" class="fa fb">ŠROUBOVÁK</button><button id="aPills" class="fa fb">PRÁŠKY</button><button id="aBlock" class="fb">BLOK</button></div>
 <div id="dead"><b>SEŠ MRTVEJ</b><div>To tě jako opravdu dostala krysa?</div><button id="retry">ZKUSIT ZNOVU</button></div>
@@ -51,7 +51,11 @@ function checkpoint(){
  RZ.save({...story,cell:{...S,pad:[]}});
 }
 setInterval(checkpoint,1200);addEventListener('pagehide',checkpoint);
-document.querySelector('#back').onclick=()=>{checkpoint();RZ.home()};
+document.querySelector('#back').onclick=()=>{
+ if(trans||S.scene==='cut'||S.done||(lockT>=0&&!S.melted))return;
+ checkpoint();if(AC)AC.suspend();
+ RZ.slate(1,'Pauza','Balíček   /   '+({cell:'Cela 2',hall:'Chodba',tech:'Technická místnost',duct:'Vzduchotechnika',fight:'Vzduchotechnika',yard:'Dvůr'}[S.scene]),'Pokračovat',()=>{if(AC)AC.resume()})
+};
 let sel=null,view=null,capT=0,t=0,tuned=0,shake=0,lockT=-1,CUT=null,trans=null,padMsg=0,peekT=0,F=null,lastPry=-9,dogWarn=0,dogT=0,barkT=0,alarmT=0,hurt=0;
 const target=()=>S.f[0]*100+S.f[1]*10+S.f[2];
 const has=i=>S.inv.includes(i);
@@ -60,9 +64,9 @@ function say(s,keep){cap.style.bottom=((S.scene==='duct'||S.scene==='fight')&&!v
 function hush(){cap.style.display='none';capT=0}
 function go(fn){if(!trans)trans={t:0,fn,done:false}}
 // ---------- zvuk ----------
-let AC=null,noiseG=null,MG=null,SFX=null,muted=false,music=null,mTimer=null,mNodes=[];
+let AC=null,noiseG=null,MG=null,SFX=null,muted=RZ.muted,music=null,mTimer=null,mNodes=[];
 function audio(){if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)();
- SFX=AC.createGain();SFX.connect(AC.destination);
+ SFX=AC.createGain();SFX.gain.value=muted?0:1;SFX.connect(AC.destination);
  MG=AC.createGain();MG.gain.value=.55;const dl=AC.createDelay(1);dl.delayTime.value=.47;const fb=AC.createGain();fb.gain.value=.38;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1800;
  MG.connect(AC.destination);MG.connect(dl);dl.connect(lp);lp.connect(fb);fb.connect(dl);lp.connect(AC.destination);
  const b=AC.createBuffer(1,AC.sampleRate,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;AC._nb=b;
@@ -100,7 +104,7 @@ function yardStep(i){if(music!=='yard'||!AC)return;const t0=AC.currentTime+.05,L
  mTimer=setTimeout(()=>yardStep(i+1),L*1000)}
 function setMusic(m){if(music===m)return;music=m;clearTimeout(mTimer);mNodes.forEach(n=>{try{n.stop()}catch(e){}});mNodes=[];if(!AC)return;try{MG.gain.cancelScheduledValues(AC.currentTime);MG.gain.setTargetAtTime(0,AC.currentTime,.25);setTimeout(()=>{if(music!==m)return;MG.gain.setTargetAtTime(muted?0:.58,AC.currentTime,.3);if(m==='amb')ambStep(rnd(3)*4);if(m==='sneak'||m==='run'||m==='fight')sneakStep(0);
   if(m==='yard'){const s=AC.createBufferSource();s.buffer=AC._nb;s.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=420;bp.Q.value=.6;const q=AC.createGain();q.gain.value=.05;const l=AC.createOscillator(),lg=AC.createGain();l.frequency.value=.13;lg.gain.value=240;l.connect(lg).connect(bp.frequency);s.connect(bp).connect(q).connect(MG);s.start();l.start();mNodes=[s,l];yardStep(0)}},900)}catch(e){}}
-document.getElementById('mute').addEventListener('click',e=>{audio();muted=!muted;e.target.style.opacity=muted?.35:1;if(MG)MG.gain.setTargetAtTime(muted?0:.58,AC.currentTime,.1)});
+document.getElementById('mute').addEventListener('click',e=>{audio();muted=!muted;RZ.sound(muted);if(SFX)SFX.gain.value=muted?0:1;e.target.style.opacity=muted?.35:1;if(MG)MG.gain.setTargetAtTime(muted?0:.58,AC.currentTime,.1)});
 // ---------- obrázky ----------
 const IM={};for(const k in IMG){IM[k]=new Image();IM[k].src=IMG[k]}
 const IMB=new Image(),IMA=new Image();IMB.src=PH.base;IMA.src=PH.atlas;
@@ -330,7 +334,7 @@ function radio(){g.fillStyle='rgba(0,0,0,.8)';g.fillRect(0,0,640,320);g.save();g
  for(const[x,y]of[[96,80],[544,80],[96,304],[544,304]]){disc(x,y,4,'#c9b06a');R(x-3,y,6,1,'#4a3320')}
  if(ok()){for(let i=0;i<5;i++){const h=4+Math.abs(Math.sin(t*6+i))*24;R(482+i*8,170-h,5,h,'#1c2a14')}}
  closeX(536,52);g.restore()}
-const MSG=()=>'„…haló, slyšíš? Dneska v noci. Auto čeká ve tři ráno u východní zdi. A tu pastu si na zuby nedávej, je to žíravina. V noci s ní natři zámek. Konec.“';
+const MSG=()=>'„…haló, slyšíš? Dneska v noci. Ve tři u východní zdi. Zelený Mustang. Jeď k Internationalu, garáže B2. Tou pastou v noci natři zámek. Je to žíravina. Konec.“';
 function tune(s){S.tune=Math.max(100,Math.min(999,S.tune+s));tuned=0;beep(300+(S.tune-100)*.5,.04,.03);if(ok()){setNoise(0);say('Šum zmizel. Někdo mluví…',true)}else{const d=Math.abs(S.tune-target());setNoise(d<12?.02:.05);say(d<12?'Šššš… v šumu je slyšet hlas. Jsi blízko.':'Šššššš… jen šum.',true)}}
 // číselník
 const KX=[54.5,73,91.5],KY=[73.5,90,106];
@@ -363,7 +367,7 @@ function updFight(dt){if(!F||deadEl.style.display==='flex')return;F.t+=dt;
  else if(F.phase==='rwait'&&F.t>=F.d){let dm=F.atk==='scratch'?3+rnd(3):6+rnd(4);if(F.blocked)dm=F.atk==='scratch'?0:Math.ceil(dm/2);F.hp-=dm;F.phase='ratk';F.t=0;
   if(F.atk==='scratch')nz(.12,.09,'highpass',3000);else{nz(.1,.13,'lowpass',600);beep(150,.1,.08,'square')}
   if(dm>0){shake=F.atk==='bite'?.9:.5;hurt=1}say(dm===0?'Škrábnutí vykryto!':(F.atk==='scratch'?'Škrábla mě! ':'Kousla mě! ')+(F.blocked?'Napůl vykryto. ':'')+'(-'+dm+')');fightUI()}
- else if(F.phase==='ratk'&&F.t>.75){if(F.hp<=0){deadEl.style.display='flex';hush();setMusic(null);beep(196,.4,.07,'sawtooth');later(350,()=>beep(147,.5,.07,'sawtooth'));later(750,()=>beep(98,.9,.08,'sawtooth'))}else{F.phase='choose';F.t=0}fightUI()}
+ else if(F.phase==='ratk'&&F.t>.75){if(F.hp<=0){deadEl.style.display='flex';hush();RZ.slate(1,'Krysa','Tohle snad nikomu vyprávět nebudu.','Zkusit znovu',()=>document.getElementById('retry').click(),'Blokuj, až krysa otevře tlamu.');setMusic(null);beep(196,.4,.07,'sawtooth');later(350,()=>beep(147,.5,.07,'sawtooth'));later(750,()=>beep(98,.9,.08,'sawtooth'))}else{F.phase='choose';F.t=0}fightUI()}
  else if(F.phase==='rdead'&&F.t>2.4){S.rat=false;S.cigs+=20;give('cigarety');go(()=>{S.scene='duct';S.duct={p:3,d:1};F=null;fightUI();setMusic('amb');say('Za krysou leží celá krabička cigaret. Dvacet kusů!')});F.phase='end'}}
 function ratFrame(){if(!F)return['idle',0];const p=F.phase,t2=F.t;
  if(p==='pact'&&F.hit)return['hit',Math.min(3,Math.floor(t2/.16))];
@@ -393,7 +397,7 @@ const caughtEl=document.getElementById('caught');
 function caught(reason){
  if(S.done||caughtEl.style.display==='flex')return;
  document.getElementById('caughtReason').textContent=reason;
- caughtEl.style.display='flex';hush();shake=.7;alarmT=3;
+ caughtEl.style.display='flex';hush();RZ.slate(1,'Chytili mě',reason.startsWith('Pes')?'Vzbudil jsem psa. Příště na ten poklop pomaleji.':'Ten reflektor mě prozradil. Musím počkat, až přejede.','Zkusit znovu',()=>document.getElementById('caughtRetry').click());shake=.7;alarmT=3;
  [0,220,440,660,880].forEach((d,i)=>later(d,()=>beep(i%2?640:850,.18,.08,'square')));
 }
 document.getElementById('caughtRetry').addEventListener('click',()=>{
@@ -425,12 +429,12 @@ const LOOK={stul:'Stolek. Někdo do něj vyryl „TADY BYL LOJZA“.',stolicka:'
  kufr:'Červený kufr s nářadím. Zamčený na zámek.',lahve:'Lahve s čisticími prostředky. Tohle pít nebudu.',krabice:'Krabice plné starých papírů.',hadice:'Smotaná hadice.',tlampa:'Lampička. Někdo tu byl nedávno.',hrnek:'Hrnek. Kafe je ještě vlažné. Radši si pospíším.',tstul:'Pracovní stůl. Šuplíky jsou zamčené.',kos:'Koš. Prázdný.',tokno:'Strážní věže. Odsud se ven nedostanu.',rozvadec:'Rozvaděč. Vysoké napětí, na to nesahám.',skrinka:'Malá skříňka s pojistkami.',kotel:'Kotel hučí a je horký.',kanalek:'Kanálek v podlaze. Moc malý.',tsvetlo:'Lampa. Svítí.'};
 const knows=()=>S.heard||S.brush;
 function tapCell(k){
- if(k==='balik'||(k==='stul'&&!S.opened)){if(!S.opened){S.opened=true;['mydlo','pasta','radio','fotka'].forEach(give);beep(520,.08);say('Balíček z venku. Uvnitř je mýdlo, zubní pasta, malé rádio a fotka kamarádů. Dozorce to prohlédl a nic nenašel.')}else say('Prázdná krabice.')}
- else if(k==='umyvadlo'){if(sel==='mydlo'){S.soap++;beep(700,.05,.03,'sine');if(S.soap>=3){drop('mydlo');give('sroubovak');beep(880,.12);say('Mýdlo se rozpustilo. V dlani ti zůstal malý šroubovák!')}else say(S.soap===1?'Myješ si ruce. Mýdlo je nějak těžké…':'Mýdlo se zmenšuje. Uvnitř je něco tvrdého.')}
-  else if(sel==='pasta'){if(!S.brush){S.brush=true;shake=1;setNoise(.07);setTimeout(()=>setNoise(0),700);beep(140,.25,.07,'sawtooth');say('Vymáčkneš pastu na kartáček… SSSSS! Kartáček se rozpustil! Co to sakra je?!')}else say('Kartáček už nemám. A na zuby si to rozhodně nedám.')}
+ if(k==='balik'||(k==='stul'&&!S.opened)){if(!S.opened){S.opened=true;['mydlo','pasta','radio','fotka'].forEach(give);beep(520,.08);say('Mýdlo, pasta, rádio a fotka. Od kdy mi kluci posílají mýdlo?')}else say('Prázdná krabice.')}
+ else if(k==='umyvadlo'){if(sel==='mydlo'){S.soap++;beep(700,.05,.03,'sine');if(S.soap>=3){drop('mydlo');give('sroubovak');beep(880,.12);say('Mýdlo se rozpustilo. V dlani mi zůstal malý šroubovák!')}else say(S.soap===1?'To mýdlo je nějak těžké…':'Mýdlo se zmenšuje. Uvnitř je něco tvrdého.')}
+  else if(sel==='pasta'){if(!S.brush){S.brush=true;shake=1;setNoise(.07);setTimeout(()=>setNoise(0),700);beep(140,.25,.07,'sawtooth');say('Vymáčknu pastu na kartáček… SSSSS! Kartáček se rozpustil! Co to sakra je?!')}else say('Kartáček už nemám. A na zuby si to rozhodně nedám.')}
   else if(sel)say('To do umyvadla nepatří.');else say(S.brush?'Z kartáčku zbyla zelená břečka.':'Umyvadlo. Teče jen studená.')}
  else if(k==='dvere'){if(sel==='pasta'){if(!knows())say('Zubní pasta na zámek? Proč bych to dělal.');else if(!S.night)say('Teď ne, chodbou chodí dozorce. Musí to být v noci.');else{drop('pasta');lockT=0;setNoise(.05);say('Pasta na zámku syčí a kov se rozpouští…')}}else if(sel==='sroubovak')say('Na tenhle zámek je šroubovák moc malý.');else if(sel)say('To na mříže nefunguje.');else say(S.night?'Chodba je tichá. Zámek pořád drží.':'Mříže a poctivý zámek. Chodbou chodí dozorce.')}
- else if(k==='postel'){if(sel)say('Na posteli to k ničemu není.');else if(S.night)say('Teď spát nebudu.');else if(!S.heard)say('Ještě se mi nechce spát.');else{say('Lehneš si a čekáš na noc…');go(()=>{S.night=true;say('Je noc. Chodba ztichla.')})}}
+ else if(k==='postel'){if(sel)say('Na posteli to k ničemu není.');else if(S.night)say('Teď spát nebudu.');else if(!S.heard)say('Ještě se mi nechce spát.');else{say('Zkusím usnout. Ve tři musím být u zdi.');go(()=>{S.night=true;say('Je noc. Chodba ztichla.')})}}
  else if(k==='okno')say(S.night?(S.heard?'Měsíc. Někde tam venku čeká auto.':'Měsíc a tma.'):'Kousek nebe za mřížemi.');
  else if(k==='kalendar')say(S.heard?'Dneska v noci. Ve tři ráno u východní zdi.':'Kalendář. Dny se tu vlečou.');
  else if(k==='lampa')say('Lampa. Svítí ve dne v noci.');
@@ -458,7 +462,7 @@ function tapInv(x){const i=Math.floor((x-6)/50),it=S.inv[i];if(!it){sel=null;ret
  if(it==='fotka'){view='photo';sel=null;say('Zezadu stojí: „Nalaď se na nás.“ Hm, to je divný.',true)}
  else if(it==='radio'){view='radio';sel=null;tune(0)}
  else if(it==='leky'){sel=null;say('Prášky na bolest. Nechám si je na horší chvíle.')}
- else if(it==='cigarety'){sel=null;say('Cigarety. Mám jich '+S.cigs+'. Utratím je v Arkádě.')}
+ else if(it==='cigarety'){sel=null;say('Cigarety. Mám jich '+S.cigs+'. V base se mi budou hodit.')}
  else{sel=sel===it?null:it;if(sel)say(NAMES[it]+': klepni, kde to použít.')}}
 function closeView(){view=null;setNoise(0);hush()}
 function tap(x,y){audio();if(AC&&AC.state==='suspended')AC.resume();if(S.done||trans||(lockT>=0&&!S.melted))return;
@@ -475,7 +479,7 @@ document.getElementById('hint').addEventListener('click',()=>{audio();if(view)cl
   :(S.seen?'Vrať se zpátky ven a na chodbu.':'Na rozcestí zahni doleva, dolez na konec a podívej se mřížkou v podlaze dolů.'))});
 document.getElementById('again').addEventListener('click',()=>{S=fresh();sel=view=null;lockT=-1;CUT=null;F=null;fightUI();trans=null;endEl.style.display='none';hush();setMusic('amb')});
 let last=performance.now();
-function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;t+=dt;
+function frame(now){const dt=document.getElementById("rzSlate")?0:Math.min(.05,(now-last)/1000);last=now;t+=dt;
  if(capT>0&&capT<1e8){capT-=dt;if(capT<=0)cap.style.display='none'}
  if(shake>0)shake=Math.max(0,shake-dt*1.6);if(padMsg>0)padMsg=Math.max(0,padMsg-dt*1.4);
  if(lockT>=0&&!S.melted){lockT+=dt;if(lockT>1.5)setNoise(0);if(lockT>2.6){S.melted=true;go(()=>startCut('guard',()=>{S.scene='hall';setMusic('amb');say('Chodba bloku B. Na konci jsou ocelová vrata.')},'sneak'))}}
@@ -493,6 +497,8 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;t+=dt;
  requestAnimationFrame(frame)}
 function fit(){const w=Math.min(innerWidth,innerHeight*16/9);wrap.style.width=w+'px';wrap.style.height=w*9/16+'px';wrap.style.setProperty('--u',w/100+'px')}
 addEventListener('resize',fit);fit();
+document.getElementById('mute').style.opacity=muted?.35:1;
+if(RZ.story&&!S.opened)RZ.slate(1,'Balíček','Dozorce ten balíček dvakrát prohrabal. Ničeho si nevšiml.','Rozbalit',()=>{audio();tapCell('balik');checkpoint()});
 window.__c={get S(){return S},tap,set(o){Object.assign(S,o)},get trans(){return trans},skip(){tapCut()},get F(){return F},act,block,startFight,setT(v){t=v},lit,say};
 requestAnimationFrame(frame);
 })();
